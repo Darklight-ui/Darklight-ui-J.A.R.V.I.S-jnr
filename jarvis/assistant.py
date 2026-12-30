@@ -25,6 +25,24 @@ EXIT_PHRASES = {
     "stop listening",
 }
 
+# While the conversation window is open, these make Jarvis go back to sleep.
+SLEEP_PHRASES = {
+    "go to sleep",
+    "sleep",
+    "go to sleep now",
+    "standby",
+    "stand by",
+    "that's all",
+    "thats all",
+    "that's it",
+    "thats it",
+    "never mind",
+    "nevermind",
+    "dismissed",
+    "stop",
+    "no thanks",
+}
+
 
 class ConfigError(RuntimeError):
     """Raised when the project is not configured (e.g. missing API key)."""
@@ -57,6 +75,20 @@ class Assistant:
         if not text_mode and not no_wake and cfg.input_mode == "wake":
             self.wake_word = cfg.wake_word.lower().strip()
 
+        # Monotonic time until which follow-up commands need no wake word (0 = asleep).
+        self._awake_until = 0.0
+
+    # ------------------------------------------------------------- wake state
+    def _wake(self) -> None:
+        """Open (or refresh) the follow-up conversation window."""
+        self._awake_until = time.monotonic() + self.cfg.follow_up_window
+
+    def _is_awake(self) -> bool:
+        return self._awake_until > 0 and time.monotonic() < self._awake_until
+
+    def _sleep(self) -> None:
+        self._awake_until = 0.0
+
     # ------------------------------------------------------------------ loop
     def run(self) -> None:
         self._banner()
@@ -64,9 +96,11 @@ class Assistant:
             noise = self.mic.calibrate()
             print(f"[mic] Calibrated (ambient noise: {noise:.4f}).")
             if self.wake_word:
+                window = f"{self.cfg.follow_up_window:.0f}s"
                 print(
-                    f'[mic] Say "{self.wake_word.capitalize()}, <your request>" '
-                    f'(e.g. "{self.wake_word.capitalize()}, what time is it?"). Press Ctrl+C to exit.'
+                    f'[mic] Say "{self.wake_word.capitalize()}" to wake me (e.g. "{self.wake_word.capitalize()}, what time is it?").\n'
+                    f"[mic] After waking, you can keep talking without the wake word for {window} after each reply.\n"
+                    f"[mic] Say \"that's all\" or \"go to sleep\" to end the conversation. Press Ctrl+C to exit."
                 )
             else:
                 print("[mic] Listening for speech. Press Ctrl+C to exit.")
@@ -82,6 +116,13 @@ class Assistant:
                 print(f"J.A.R.V.I.S.: {farewell}")
                 self.speaker.speak(farewell)
                 return
+
+            if self.wake_word and self._is_awake() and user_text.lower() in SLEEP_PHRASES:
+                self._sleep()
+                reply = f"Going back to standby, {self.user_name}. Say '{self.wake_word}' when you need me."
+                print(f"J.A.R.V.I.S.: {reply}")
+                self.speaker.speak(reply)
+                continue
 
             try:
                 reply = self.brain.chat(user_text)
@@ -109,6 +150,9 @@ class Assistant:
 
             print(f"J.A.R.V.I.S.: {reply}")
             self.speaker.speak(reply)
+            if self.wake_word:
+                # Keep the conversation open for the next reply window.
+                self._wake()
 
     # ----------------------------------------------------------------- input
     def _banner(self) -> None:
@@ -131,13 +175,22 @@ class Assistant:
 
         assert self.mic is not None and self.transcriber is not None
         while True:
+            awake = self._is_awake()
+            timeout = max(0.0, self._awake_until - time.monotonic()) if awake else None
+            if awake and timeout <= 0.05:
+                print(f"[wake] Conversation timed out after {self.cfg.follow_up_window:.0f}s - going back to standby.")
+                self._sleep()
+                continue
             try:
-                audio = self.mic.record_utterance()
+                audio = self.mic.record_utterance(timeout=timeout)
             except Exception as exc:
                 print(f"[mic] Recording error: {exc}")
                 time.sleep(0.5)
                 continue
             if audio is None:
+                if awake:
+                    print(f"[wake] Conversation timed out after {self.cfg.follow_up_window:.0f}s - going back to standby.")
+                    self._sleep()
                 continue
 
             try:
@@ -153,24 +206,32 @@ class Assistant:
             if not self.wake_word:
                 return heard
 
-            command = self._strip_wake(heard)
-            if command is None:
-                print(f'[wake] Not addressed to me (say "{self.wake_word}"). Still listening...')
-                continue
-            if command == "":
+            addressed, command = self._parse_wake(heard)
+            if addressed:
+                # Wake word said (with or without a command): open the conversation window.
+                self._wake()
+                if command:
+                    return command
                 reply = f"Yes, {self.user_name}?"
                 print(f"J.A.R.V.I.S.: {reply}")
                 self.speaker.speak(reply)
                 continue
-            return command
 
-    def _strip_wake(self, text: str) -> str | None:
-        """Return text without the wake word, or None if the wake word wasn't said."""
+            if self._is_awake():
+                # Already in a conversation - no need to repeat the wake word.
+                return heard
+
+            print(f'[wake] Not addressed to me (say "{self.wake_word}"). Still listening...')
+
+    def _parse_wake(self, text: str) -> tuple[bool, str]:
+        """Return (was_addressed, command_without_wake_word)."""
         wake = re.escape(self.wake_word)
         leading = re.compile(rf"^\s*(?:hey\s+|ok(?:ay)?\s+)?{wake}\b[\s,;:.!?-]*", re.IGNORECASE)
         match = leading.match(text)
         if match:
-            return text[match.end():].strip()
+            return True, text[match.end():].strip()
         if re.search(rf"\b{wake}\b", text, re.IGNORECASE):
-            return re.sub(rf"\b{wake}\b[\s,;:.!?-]*", "", text, count=1, flags=re.IGNORECASE).strip()
-        return None
+            return True, re.sub(
+                rf"\b{wake}\b[\s,;:.!?-]*", "", text, count=1, flags=re.IGNORECASE
+            ).strip()
+        return False, ""

@@ -46,6 +46,7 @@ class Config:
 
     input_mode: str = "wake"  # wake | vad | text
     wake_word: str = "jarvis"
+    follow_up_window: float = 30.0  # seconds to keep accepting commands after waking
     user_name: str = "sir"
 
     sample_rate: int = 16000
@@ -66,6 +67,7 @@ class Config:
             tts_voice=_env("GROQ_TTS_VOICE", "Fritz-PlayAI"),
             input_mode=_env("INPUT_MODE", "wake").lower(),
             wake_word=_env("WAKE_WORD", "jarvis"),
+            follow_up_window=_env_float("FOLLOW_UP_SECONDS", 30.0),
             user_name=_env("USER_NAME", "sir"),
             sample_rate=_env_int("SAMPLE_RATE", 16000) or 16000,
             silence_seconds=_env_float("SILENCE_SECONDS", 1.1),

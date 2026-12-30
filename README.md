@@ -14,7 +14,7 @@ mic -> silence detection -> Groq Whisper (speech-to-text)
 - **Ears**: records from your microphone, stops when you stop talking, transcribes with `whisper-large-v3-turbo`.
 - **Brain**: `openai/gpt-oss-120b` with function calling and conversation memory (saved to `data/memory.json`).
 - **Voice**: Groq TTS (`Fritz-PlayAI`) if your account has it, otherwise the built-in Windows voice.
-- **Wake word**: listens continuously and only responds when it hears "jarvis".
+- **Wake word**: say "jarvis" once to wake it, then keep talking normally — no need to repeat "jarvis" for follow-up commands. It stays in conversation for `FOLLOW_UP_SECONDS` (default 30s) after each reply, then goes back to standby until you say "jarvis" again. Say "that's all" or "go to sleep" to end the conversation immediately.
 
 ## What Jarvis can do right now
 
@@ -59,7 +59,7 @@ python main.py --models     # show which chat models your Groq key can use
 
 If the configured `GROQ_MODEL` has been retired by Groq (a 404 error), Jarvis automatically falls back through other current Groq models and prints which one it settled on. Run `--models` to see your options and set `GROQ_MODEL` in `.env` to make the choice permanent.
 
-Say **"Jarvis, goodbye"** (or press Ctrl+C) to exit.
+Say **"Jarvis, goodbye"** (or press Ctrl+C) to exit. Say **"that's all"** / **"go to sleep"** to end a conversation and return to standby.
 
 ## Configuration (`.env`)
 
@@ -73,6 +73,7 @@ Say **"Jarvis, goodbye"** (or press Ctrl+C) to exit.
 | `GROQ_TTS_VOICE` | `Fritz-PlayAI` | Groq voice (try `Arista-PlayAI`, `Atlas-PlayAI`, `Celeste-PlayAI`, `Basil-PlayAI`...). |
 | `INPUT_MODE` | `wake` | `wake` (say "jarvis"), `vad` (any speech), or `text` (typing). |
 | `WAKE_WORD` | `jarvis` | Word that wakes Jarvis. |
+| `FOLLOW_UP_SECONDS` | `30` | How long the conversation stays open after each reply (no wake word needed). |
 | `USER_NAME` | `sir` | What Jarvis calls you. |
 | `INPUT_DEVICE` | default mic | Microphone index (see `--list-mics`). |
 | `SILENCE_SECONDS` | `1.1` | How long a pause ends your sentence. |

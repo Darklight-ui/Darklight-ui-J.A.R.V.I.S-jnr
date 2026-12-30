@@ -6,6 +6,7 @@ import collections
 import io
 import sys
 import tempfile
+import time
 import wave
 from pathlib import Path
 
@@ -133,8 +134,11 @@ class MicRecorder:
         self.noise_floor = float(np.median(blocks)) if blocks else 0.0
         return self.noise_floor
 
-    def record_utterance(self) -> np.ndarray | None:
-        """Block until a spoken utterance ends. Returns 16 kHz float32 mono audio, or None."""
+    def record_utterance(self, timeout: float | None = None) -> np.ndarray | None:
+        """Block until a spoken utterance ends. Returns 16 kHz float32 mono audio, or None.
+
+        If `timeout` is given and no speech starts within that many seconds, returns None.
+        """
         threshold = max(self.noise_floor * 3.5, 0.006)
         blocks_per_second = self.samplerate / self.block_size
         silence_limit = max(1, int(self.silence_seconds * blocks_per_second))
@@ -144,6 +148,7 @@ class MicRecorder:
         frames: list[np.ndarray] = []
         speaking = False
         silence_blocks = 0
+        started = time.monotonic()
 
         with self._open_stream() as stream:
             while True:
@@ -152,6 +157,8 @@ class MicRecorder:
                 level = _rms(block)
 
                 if not speaking:
+                    if timeout is not None and time.monotonic() - started >= timeout:
+                        return None
                     pre_roll.append(block)
                     if level > threshold:
                         speaking = True
