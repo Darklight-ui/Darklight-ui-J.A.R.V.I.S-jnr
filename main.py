@@ -1,0 +1,78 @@
+"""Entry point for J.A.R.V.I.S.
+
+Usage:
+    python main.py              # voice mode (default: wake word "jarvis")
+    python main.py --text       # type instead of talking
+    python main.py --mute       # don't speak replies aloud
+    python main.py --no-wake    # respond to everything, no wake word needed
+    python main.py --list-mics  # show available microphones
+    python main.py --models     # show chat models your Groq key can use
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from jarvis.assistant import Assistant, ConfigError
+from jarvis.config import Config
+
+
+def _show_models(cfg: Config) -> int:
+    if not cfg.groq_api_key:
+        print("GROQ_API_KEY is missing from .env. Get a key at https://console.groq.com/keys")
+        return 1
+    from groq import Groq
+
+    try:
+        models = Groq(api_key=cfg.groq_api_key).models.list().data
+    except Exception as exc:
+        print(f"Could not list models: {exc}")
+        return 1
+
+    ids = sorted(str(m.id) for m in models)
+    print(f"Chat model configured in .env: {cfg.llm_model}")
+    print(f"Speech-to-text model:          {cfg.stt_model}")
+    print(f"Text-to-speech model:          {cfg.tts_model}\n")
+    print(f"Models available to your key ({len(ids)}):")
+    for model_id in ids:
+        print(f"  {model_id}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="J.A.R.V.I.S. - a desktop voice assistant powered by Groq."
+    )
+    parser.add_argument("--text", action="store_true", help="Type messages instead of speaking (no microphone).")
+    parser.add_argument("--mute", action="store_true", help="Don't speak replies aloud.")
+    parser.add_argument("--no-wake", action="store_true", help="Respond to every utterance without a wake word.")
+    parser.add_argument("--list-mics", action="store_true", help="List available microphones and exit.")
+    parser.add_argument("--models", action="store_true", help="Show the Groq models your key can use and exit.")
+    args = parser.parse_args()
+
+    if args.list_mics:
+        from jarvis.audio import list_input_devices
+
+        list_input_devices()
+        return 0
+
+    cfg = Config.from_env()
+    if args.models:
+        return _show_models(cfg)
+    try:
+        assistant = Assistant(cfg, mute=args.mute, text_mode=args.text, no_wake=args.no_wake)
+        assistant.run()
+    except ConfigError as exc:
+        print(f"\nConfiguration error:\n  {exc}\n")
+        return 1
+    except RuntimeError as exc:
+        print(f"\nStartup error: {exc}\n")
+        return 1
+    except KeyboardInterrupt:
+        print("\n\nGoodbye.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
