@@ -7,6 +7,7 @@ Usage:
     python main.py --no-wake    # respond to everything, no wake word needed
     python main.py --list-mics  # show available microphones
     python main.py --models     # show chat models your Groq key can use
+    python main.py --test-voice # speak a test phrase and report which voice worked
 """
 
 from __future__ import annotations
@@ -16,6 +17,29 @@ import sys
 
 from jarvis.assistant import Assistant, ConfigError
 from jarvis.config import Config
+
+
+def _test_voice(cfg: Config, text: str) -> int:
+    from jarvis.tts import Speaker
+
+    client = None
+    if cfg.groq_api_key:
+        from groq import Groq
+
+        client = Groq(api_key=cfg.groq_api_key)
+
+    print(f"TTS engine: {cfg.tts_engine} | model: {cfg.tts_model} | voice: {cfg.tts_voice}")
+    print(f"Speaking: {text!r}")
+    speaker = Speaker(cfg, client=client)
+    speaker.speak(text)
+    if speaker.active_provider:
+        print(f"Audio was sent to speakers using provider: {speaker.active_provider}")
+        print("If you still heard nothing, check the Windows output device and volume.")
+        return 0
+    print("No voice provider succeeded.")
+    print("  - Check your speakers / Windows output device and volume (Settings > System > Sound).")
+    print("  - Check the app isn't muted in the Windows Volume Mixer.")
+    return 1
 
 
 def _show_models(cfg: Config) -> int:
@@ -49,6 +73,13 @@ def main() -> int:
     parser.add_argument("--no-wake", action="store_true", help="Respond to every utterance without a wake word.")
     parser.add_argument("--list-mics", action="store_true", help="List available microphones and exit.")
     parser.add_argument("--models", action="store_true", help="Show the Groq models your key can use and exit.")
+    parser.add_argument(
+        "--test-voice",
+        nargs="?",
+        const="Testing, one two three. Can you hear me?",
+        metavar="TEXT",
+        help="Speak a test phrase with the configured voice and exit.",
+    )
     args = parser.parse_args()
 
     if args.list_mics:
@@ -60,6 +91,8 @@ def main() -> int:
     cfg = Config.from_env()
     if args.models:
         return _show_models(cfg)
+    if args.test_voice is not None:
+        return _test_voice(cfg, args.test_voice)
     try:
         assistant = Assistant(cfg, mute=args.mute, text_mode=args.text, no_wake=args.no_wake)
         assistant.run()

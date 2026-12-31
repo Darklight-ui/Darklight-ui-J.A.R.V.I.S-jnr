@@ -56,33 +56,143 @@ APP_ALIASES: dict[str, str] = {
     "camera": "microsoft.windows.camera:",
     "clock": "ms-clock:",
     "store": "ms-windows-store:",
+    "whatsapp": "whatsapp.exe",
+    "telegram": "telegram.exe",
+    "discord": "discord.exe",
+    "slack": "slack.exe",
+    "zoom": "zoom.exe",
+    "teams": "ms-teams:",
+    "microsoft teams": "ms-teams:",
 }
+
+# Protocol URIs to try when the executable can't be found (covers Store/MSIX apps
+# and apps whose .exe isn't on PATH or in the usual install locations).
+APP_URI_FALLBACK: dict[str, str] = {
+    "whatsapp": "whatsapp:",
+    "spotify": "spotify:",
+    "settings": "ms-settings:",
+    "camera": "microsoft.windows.camera:",
+    "clock": "ms-clock:",
+    "store": "ms-windows-store:",
+    "teams": "ms-teams:",
+    "microsoft teams": "ms-teams:",
+    "outlook": "ms-outlook:",
+    "mail": "ms-mail:",
+    "calculator": "calculator:",
+    "notepad": "notepad:",
+}
+
+# Common per-user / per-machine install locations (in addition to PATH).
+_APP_INSTALL_ROOTS = [
+    os.path.expandvars(r"%LOCALAPPDATA%\Programs"),
+    os.path.expandvars(r"%LOCALAPPDATA%"),
+    os.path.expandvars(r"%PROGRAMFILES%"),
+    os.path.expandvars(r"%PROGRAMFILES(X86)%"),
+]
+
+
+def _find_installed_executable(target: str) -> str | None:
+    """Look for an .exe on PATH or in common install folders."""
+    if not target or target.endswith(":"):
+        return None
+    exe = target if target.lower().endswith(".exe") else f"{target}.exe"
+    found = shutil.which(exe)
+    if found:
+        return found
+    if sys.platform != "win32":
+        return None
+    name = os.path.basename(exe)
+    for root in _APP_INSTALL_ROOTS:
+        if not root or not os.path.isdir(root):
+            continue
+        try:
+            for dirpath, dirnames, filenames in os.walk(root):
+                # Keep the walk shallow: only look a couple of levels deep.
+                depth = dirpath[len(root):].count(os.sep)
+                if depth >= 3:
+                    dirnames[:] = []
+                for filename in filenames:
+                    if filename.lower() == name.lower():
+                        return os.path.join(dirpath, filename)
+        except OSError:
+            continue
+    return None
 
 
 def open_application(name: str) -> str:
-    """Launch a local app on the PC."""
+    """Launch a local app on the PC (Windows: several strategies + protocol fallback)."""
     raw = (name or "").strip()
     if not raw:
         return "No application name was provided."
     key = raw.lower().removesuffix(".exe")
     target = APP_ALIASES.get(key, raw)
 
+    errors: list[str] = []
+
+    # 1. Direct launch (shell resolves PATH entries, URIs, and registered apps).
     try:
         if sys.platform == "win32":
-            os.startfile(target)  # ShellExecute: resolves PATH entries and URIs
+            os.startfile(target)
         else:
             subprocess.Popen([target])
         return f"Opened {raw}."
-    except OSError:
-        # Fallback: let the shell try to resolve the name (covers e.g. 'code', Start-menu apps)
+    except OSError as exc:
+        errors.append(str(exc))
+
+    # 2. Search PATH / common install folders for the executable.
+    exe_path = _find_installed_executable(target)
+    if exe_path:
         try:
-            if sys.platform == "win32":
-                subprocess.Popen(f'start "" "{target}"', shell=True)
-            else:
-                return f"Could not open {raw}: not found."
+            subprocess.Popen([exe_path])
             return f"Opened {raw}."
+        except OSError as exc:
+            errors.append(str(exc))
+
+    if sys.platform == "win32":
+        # 3. Shell `start` (handles Start-menu shortcuts and some aliases).
+        try:
+            result = subprocess.run(
+                ["cmd", "/c", "start", "", target],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            if result.returncode == 0:
+                return f"Opened {raw}."
+            errors.append((result.stderr or result.stdout or "").strip())
         except Exception as exc:
-            return f"Could not open {raw}: {exc}"
+            errors.append(str(exc))
+
+        # 4. App protocol URI (Store/MSIX apps like WhatsApp register a protocol handler).
+        uri = APP_URI_FALLBACK.get(key)
+        if uri:
+            try:
+                os.startfile(uri)
+                return f"Opened {raw}."
+            except OSError as exc:
+                errors.append(str(exc))
+
+        # 5. Store/MSIX app via its AppsFolder shell ID.
+        try:
+            result = subprocess.run(
+                ["cmd", "/c", "start", "", f"shell:AppsFolder\\{raw}"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            if result.returncode == 0:
+                return f"Opened {raw}."
+            errors.append((result.stderr or result.stdout or "").strip())
+        except Exception as exc:
+            errors.append(str(exc))
+    else:
+        return f"Could not open {raw}: not found."
+
+    detail = "; ".join(e for e in errors if e)
+    return (
+        f"Could not open {raw}. Make sure it is installed, or try the full path to the "
+        f"program. Details: {detail[:300]}"
+    )
 
 
 def open_url(url: str) -> str:
@@ -146,8 +256,8 @@ TOOL_SCHEMAS: list[dict] = [
             "name": "open_application",
             "description": (
                 "Launch a local application on the user's Windows PC "
-                "(e.g. notepad, calculator, paint, chrome, edge, spotify, vs code, "
-                "terminal, explorer, settings, task manager)."
+                "(e.g. notepad, calculator, paint, chrome, edge, spotify, whatsapp, "
+                "telegram, discord, vs code, terminal, explorer, settings, task manager)."
             ),
             "parameters": {
                 "type": "object",

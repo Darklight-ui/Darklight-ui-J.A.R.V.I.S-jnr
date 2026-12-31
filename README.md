@@ -13,7 +13,7 @@ mic -> silence detection -> Groq Whisper (speech-to-text)
 
 - **Ears**: records from your microphone, stops when you stop talking, transcribes with `whisper-large-v3-turbo`.
 - **Brain**: `openai/gpt-oss-120b` with function calling and conversation memory (saved to `data/memory.json`).
-- **Voice**: Groq TTS (`Fritz-PlayAI`) if your account has it, otherwise the built-in Windows voice.
+- **Voice**: ElevenLabs neural voice (if `ELEVENLABS_API_KEY` is set — free tier works), then Groq's Orpheus voice, and finally the built-in Windows voice. Replies are cleaned before speaking (markdown, URLs and emoji stripped) and long replies are split at sentence boundaries.
 - **Wake word**: say "jarvis" once to wake it, then keep talking normally — no need to repeat "jarvis" for follow-up commands. It stays in conversation for `FOLLOW_UP_SECONDS` (default 30s) after each reply, then goes back to standby until you say "jarvis" again. Say "that's all" or "go to sleep" to end the conversation immediately.
 
 ## What Jarvis can do right now
@@ -26,7 +26,7 @@ mic -> silence detection -> Groq Whisper (speech-to-text)
 | "Jarvis, how's my PC doing?" | `get_system_info` |
 | Anything else | normal conversation with memory |
 
-Available app aliases: notepad, calculator, paint, cmd, powershell, terminal, explorer, chrome, edge, firefox, vs code, spotify, word, excel, powerpoint, outlook, settings, task manager, control panel, camera, clock, store — or just say any app name that's on your PATH.
+Available app aliases: notepad, calculator, paint, cmd, powershell, terminal, explorer, chrome, edge, firefox, vs code, spotify, whatsapp, telegram, discord, slack, zoom, teams, word, excel, powerpoint, outlook, settings, task manager, control panel, camera, clock, store — or just say any app name that's on your PATH. For Store/MSIX apps (like WhatsApp) that aren't on PATH, it also searches common install folders and falls back to the app's protocol URI (`whatsapp:`, `spotify:`, …).
 
 ## Setup
 
@@ -68,9 +68,12 @@ Say **"Jarvis, goodbye"** (or press Ctrl+C) to exit. Say **"that's all"** / **"g
 | `GROQ_API_KEY` | — | **Required.** Your Groq API key. |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | Chat model (run `--models` to see your options). |
 | `GROQ_STT_MODEL` | `whisper-large-v3-turbo` | Speech-to-text model. |
-| `TTS_ENGINE` | `auto` | `auto` (Groq TTS, Windows voice fallback), `groq`, `system` (offline Windows voice), `none`. |
-| `GROQ_TTS_MODEL` | `playai-tts` | Groq TTS model. |
-| `GROQ_TTS_VOICE` | `Fritz-PlayAI` | Groq voice (try `Arista-PlayAI`, `Atlas-PlayAI`, `Celeste-PlayAI`, `Basil-PlayAI`...). |
+| `TTS_ENGINE` | `auto` | `auto` (ElevenLabs → Groq → Windows voice), `elevenlabs`, `groq`, `system` (offline Windows voice), `none`. |
+| `ELEVENLABS_API_KEY` | — | ElevenLabs API key (free tier works). When set, ElevenLabs is used in `auto` mode. |
+| `ELEVENLABS_VOICE_ID` | `JBFqnCBsd6RMkjVDRZzb` | ElevenLabs voice ID (default "George", British male). Browse voices in the ElevenLabs voice library. |
+| `ELEVENLABS_MODEL` | `eleven_multilingual_v2` | ElevenLabs TTS model. |
+| `GROQ_TTS_MODEL` | `canopylabs/orpheus-v1-english` | Groq TTS model (Orpheus is the most natural). |
+| `GROQ_TTS_VOICE` | `daniel` | Orpheus voice: `daniel`, `troy`, `austin` (male), `hannah`, `diana`, `autumn` (female). |
 | `INPUT_MODE` | `wake` | `wake` (say "jarvis"), `vad` (any speech), or `text` (typing). |
 | `WAKE_WORD` | `jarvis` | Word that wakes Jarvis. |
 | `FOLLOW_UP_SECONDS` | `30` | How long the conversation stays open after each reply (no wake word needed). |
@@ -100,8 +103,9 @@ data/memory.json     conversation memory (auto-created, git-ignored)
 - **Mic not detected / access denied** — Settings > Privacy & security > Microphone: enable "Let desktop apps access your microphone". Try `python main.py --list-mics`, then set `INPUT_DEVICE=<index>` in `.env`.
 - **It doesn't hear me** — speak a bit louder; lower `SILENCE_SECONDS`; the speech threshold auto-calibrates to room noise on startup.
 - **"The AI service returned an error (404)"** — the chat model was retired by Groq. Jarvis now auto-falls back to other models; run `python main.py --models` and put a current model in `.env` as `GROQ_MODEL`.
+- **"[tts] Groq model '…' needs its terms accepted first"** — open <https://console.groq.com> as the org admin, find the Orpheus TTS model, accept its terms, then restart. Until then Jarvis uses the Windows voice. (`playai-tts` has been decommissioned by Groq.)
 - **"TTS errors / silent replies"** — `TTS_ENGINE=system` uses the offline Windows voice. `TTS_ENGINE=none` disables speech.
-- **No sound from Groq TTS** — the Groq voice may change names over time; check <https://console.groq.com/docs/text-to-speech>. `auto` already falls back to the Windows voice.
+- **ElevenLabs errors** — check the console for `[tts] elevenlabs unavailable (...)`. A 401 means a bad `ELEVENLABS_API_KEY`; 429/quota means the monthly free credits are used up (it then falls back to the next voice).
 - **Test without a microphone** — `python main.py --text`.
 
 ## Ideas for next steps
