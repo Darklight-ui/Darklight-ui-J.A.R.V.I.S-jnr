@@ -51,7 +51,7 @@ class Config:
     input_mode: str = "wake"  # wake | vad | text
     wake_word: str = "jarvis"
     follow_up_window: float = 30.0  # seconds to keep accepting commands after waking
-    user_name: str = "sir"
+    user_name: str = "Emmanuel"
 
     sample_rate: int = 16000
     silence_seconds: float = 1.1
@@ -59,6 +59,7 @@ class Config:
     input_device: int | None = None
 
     memory_file: Path = ROOT / "data" / "memory.json"
+    personal_file: Path = ROOT / "data" / "personal.json"
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -75,10 +76,11 @@ class Config:
             input_mode=_env("INPUT_MODE", "wake").lower(),
             wake_word=_env("WAKE_WORD", "jarvis"),
             follow_up_window=_env_float("FOLLOW_UP_SECONDS", 30.0),
-            user_name=_env("USER_NAME", "sir"),
+            user_name=_env("USER_NAME", "Emmanuel"),
             sample_rate=_env_int("SAMPLE_RATE", 16000) or 16000,
             silence_seconds=_env_float("SILENCE_SECONDS", 1.1),
             max_utterance_seconds=_env_float("MAX_UTTERANCE_SECONDS", 20.0),
             input_device=_env_int("INPUT_DEVICE", None),
             memory_file=ROOT / "data" / "memory.json",
+            personal_file=ROOT / "data" / "personal.json",
         )

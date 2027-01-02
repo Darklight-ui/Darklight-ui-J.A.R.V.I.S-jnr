@@ -61,8 +61,13 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:
-        if urlsplit(self.path).path == "/api/health":
+        path = urlsplit(self.path).path
+        if path == "/api/health":
             self._send_json(200, {"status": "ok"})
+        elif path == "/api/profile":
+            profile = self.server.brain.personal_data.get("profile", {})
+            name = profile.get("name") if isinstance(profile, dict) else None
+            self._send_json(200, {"name": str(name or "")})
         else:
             self._send_json(404, {"error": "Not found."})
 

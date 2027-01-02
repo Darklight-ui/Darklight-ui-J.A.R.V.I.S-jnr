@@ -16,6 +16,9 @@ import urllib.parse
 import webbrowser
 from datetime import datetime
 
+from .personal import add_reminder, add_task, list_reminders, list_tasks, remember_fact
+from .config import ROOT
+
 try:
     import psutil
 except ImportError:  # psutil is optional
@@ -249,6 +252,31 @@ def get_system_info() -> str:
     return "\n".join(parts)
 
 
+def remember_user_fact(fact: str) -> str:
+    """Persist a stable user-approved fact or preference."""
+    return remember_fact(ROOT / "data" / "personal.json", fact)
+
+
+def save_reminder(text: str, when: str) -> str:
+    """Persist a reminder for later."""
+    return add_reminder(ROOT / "data" / "personal.json", text, when)
+
+
+def show_reminders() -> str:
+    """List pending reminders."""
+    return list_reminders(ROOT / "data" / "personal.json")
+
+
+def save_task(text: str, due: str = "") -> str:
+    """Persist a task."""
+    return add_task(ROOT / "data" / "personal.json", text, due)
+
+
+def show_tasks() -> str:
+    """List pending tasks."""
+    return list_tasks(ROOT / "data" / "personal.json")
+
+
 TOOL_SCHEMAS: list[dict] = [
     {
         "type": "function",
@@ -304,6 +332,64 @@ TOOL_SCHEMAS: list[dict] = [
             "parameters": {"type": "object", "properties": {}},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "remember_user_fact",
+            "description": "Remember a stable, user-approved personal fact or preference.",
+            "parameters": {
+                "type": "object",
+                "properties": {"fact": {"type": "string", "description": "The fact to remember."}},
+                "required": ["fact"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "save_reminder",
+            "description": "Save a reminder for a specific date or time.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "description": "What to remind the user about."},
+                    "when": {"type": "string", "description": "The date or time for the reminder."},
+                },
+                "required": ["text", "when"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "show_reminders",
+            "description": "List pending reminders.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "save_task",
+            "description": "Save a task, optionally with a due date.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "description": "The task to save."},
+                    "due": {"type": "string", "description": "Optional due date or time."},
+                },
+                "required": ["text"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "show_tasks",
+            "description": "List pending tasks.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
 ]
 
 _TOOL_FUNCTIONS = {
@@ -311,6 +397,11 @@ _TOOL_FUNCTIONS = {
     "open_url": open_url,
     "get_datetime": get_datetime,
     "get_system_info": get_system_info,
+    "remember_user_fact": remember_user_fact,
+    "save_reminder": save_reminder,
+    "show_reminders": show_reminders,
+    "save_task": save_task,
+    "show_tasks": show_tasks,
 }
 
 
