@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import MessageList, { type ChatTurn } from "./components/MessageList";
 import VoiceOrb from "./components/VoiceOrb";
+import RadioWave from "./components/RadioWave";
 import { ArrowLeftIcon, CloseIcon, ListIcon, MicIcon, MoreIcon } from "./components/Icons";
 import { askAssistant } from "./lib/assistant";
 import {
@@ -13,7 +14,7 @@ import {
 } from "./lib/speech";
 import { STATUS_PILL, type AssistantStatus } from "./types";
 
-const IDLE_CAPTION = "Tap the mic and ask me anything.";
+const IDLE_CAPTION = "Ready";
 
 export default function App() {
   const [status, setStatus] = useState<AssistantStatus>("idle");
@@ -197,13 +198,9 @@ export default function App() {
 
             <VoiceOrb status={status} />
 
-            <p
-              className={`caption ${status === "listening" ? "caption--live" : ""} ${
-                status === "thinking" ? "caption--muted" : ""
-              }`}
-            >
-              {caption}
-            </p>
+            <RadioWave status={status} />
+
+            <span className="sr-only" aria-live="polite">{caption}</span>
 
             {hint && <p className="hint">{hint}</p>}
 

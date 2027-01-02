@@ -174,134 +174,108 @@ button {
 /* ------------------------------------------------------------------- orb */
 .orb {
   position: relative;
-  width: clamp(200px, 38vh, 360px);
+  width: clamp(250px, 51vh, 500px);
   aspect-ratio: 1;
   flex: none;
+  isolation: isolate;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 48% 49%, rgba(4, 4, 22, 0.92) 0%, rgba(8, 5, 29, 0.7) 47%, rgba(9, 4, 26, 0.2) 72%, transparent 76%);
 }
 
 .orb__halo {
   position: absolute;
-  inset: -28%;
+  inset: -25%;
   border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(122, 60, 255, 0.42) 0%,
-    rgba(47, 107, 255, 0.18) 38%,
-    transparent 68%
-  );
-  filter: blur(26px);
-  animation: halo 6s ease-in-out infinite;
+  background:
+    radial-gradient(ellipse at 28% 38%, rgba(0, 133, 255, 0.28), transparent 44%),
+    radial-gradient(ellipse at 75% 61%, rgba(255, 25, 218, 0.26), transparent 46%),
+    radial-gradient(circle, rgba(91, 43, 255, 0.2), transparent 69%);
+  filter: blur(34px);
+  opacity: 0.72;
+  animation: halo 5s ease-in-out infinite;
+  transition: opacity 300ms ease, filter 300ms ease;
 }
 
-.orb__disc {
+.orb__canvas {
   position: absolute;
-  inset: 0;
+  inset: -8%;
   border-radius: 50%;
-  overflow: hidden;
-  background: radial-gradient(circle at 50% 45%, #241a52 0%, #140f33 55%, #0c0a20 100%);
-  box-shadow: inset 0 0 40px rgba(10, 8, 30, 0.8), 0 18px 60px rgba(0, 0, 0, 0.55);
-  animation: breathe 5.5s ease-in-out infinite;
+  filter:
+    drop-shadow(0 0 13px rgba(15, 127, 255, 0.4))
+    drop-shadow(0 0 24px rgba(211, 41, 255, 0.3));
 }
 
-.orb__blob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(14px);
-  will-change: transform;
+.orb__canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.orb__blob--pink {
-  width: 58%;
-  height: 46%;
-  left: 2%;
-  bottom: 6%;
-  background: radial-gradient(circle at 35% 40%, #ff4fa8 0%, #ff1f7b 55%, rgba(255, 31, 123, 0) 72%);
-  animation: driftA 9s ease-in-out infinite;
+.radio-wave {
+  width: min(520px, 78vw);
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 0.55vw, 7px);
+  opacity: 0.82;
 }
 
-.orb__blob--blue {
-  width: 62%;
-  height: 54%;
-  right: -2%;
-  top: 8%;
-  background: radial-gradient(circle at 45% 45%, #5a8bff 0%, #2748ff 55%, rgba(39, 72, 255, 0) 72%);
-  animation: driftB 11s ease-in-out infinite;
+.radio-wave__line {
+  width: 28px;
+  height: 1px;
+  flex: none;
+  background: linear-gradient(90deg, transparent, rgba(169, 138, 255, 0.7), transparent);
 }
 
-.orb__blob--violet {
-  width: 54%;
-  height: 44%;
-  left: 16%;
-  top: 2%;
-  background: radial-gradient(circle at 50% 50%, #9b6bff 0%, #6b2cff 60%, rgba(107, 44, 255, 0) 76%);
-  animation: driftC 8s ease-in-out infinite;
-  opacity: 0.85;
+.radio-wave__bar {
+  width: clamp(3px, 0.48vw, 6px);
+  height: var(--bar-height);
+  min-height: 4px;
+  max-height: 58px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, #a98aff 45%, #ff4fa8 72%, #2f6bff 100%);
+  box-shadow: 0 0 10px rgba(169, 138, 255, 0.24);
+  transform: scaleY(0.72);
+  transform-origin: center;
 }
 
-.orb__blob--light {
-  width: 44%;
-  height: 34%;
-  left: 30%;
-  bottom: 20%;
-  background: radial-gradient(circle at 50% 50%, #fff0f7 0%, #ffd0e8 45%, rgba(255, 208, 232, 0) 72%);
-  animation: driftD 7s ease-in-out infinite;
-  opacity: 0.9;
+.radio-wave--speaking .radio-wave__bar {
+  animation: radioWaveSpeak 820ms ease-in-out infinite alternate;
+  animation-delay: var(--bar-delay);
 }
 
-/* The bright diagonal "light beam" across the middle. */
-.orb__streak {
-  position: absolute;
-  width: 80%;
-  height: 22%;
-  left: 12%;
-  top: 38%;
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.95) 0%, rgba(255, 214, 240, 0.55) 35%, transparent 70%);
-  transform: rotate(-28deg);
-  filter: blur(6px);
-  animation: streak 6s ease-in-out infinite;
-  opacity: 0.9;
+.radio-wave--speaking {
+  opacity: 1;
+  filter: drop-shadow(0 0 12px rgba(255, 46, 147, 0.28));
 }
 
-.orb__rim {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  box-shadow: inset 0 0 18px rgba(160, 190, 255, 0.35);
-  pointer-events: none;
-}
-
-.orb__shine {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.35) 0%, transparent 34%);
-  pointer-events: none;
+@keyframes radioWaveSpeak {
+  0% {
+    transform: scaleY(0.28);
+  }
+  55% {
+    transform: scaleY(1);
+  }
+  100% {
+    transform: scaleY(0.58);
+  }
 }
 
 /* Status modulation */
-.orb--listening .orb__disc {
-  animation: breathe 1.6s ease-in-out infinite;
-}
-
 .orb--listening .orb__halo {
-  animation: halo 2.2s ease-in-out infinite;
-}
-
-.orb--thinking .orb__blob {
-  animation-duration: 2.6s;
+  opacity: 1;
+  filter: blur(39px);
 }
 
 .orb--thinking .orb__halo {
-  animation-duration: 2.8s;
+  opacity: 0.88;
 }
 
-.orb--speaking .orb__disc {
-  animation: breathe 2.8s ease-in-out infinite;
-}
-
-.orb--speaking .orb__streak {
-  animation: streak 2.4s ease-in-out infinite;
+.orb--speaking .orb__halo {
+  opacity: 1;
+  filter: blur(42px);
 }
 
 @keyframes breathe {
@@ -322,79 +296,37 @@ button {
   }
 }
 
-@keyframes driftA {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(8%, -12%, 0) scale(1.18);
-  }
+@keyframes waveIdle {
+  0%, 100% { transform: scaleY(0.45); }
+  50% { transform: scaleY(0.72); }
 }
 
-@keyframes driftB {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-10%, 14%, 0) scale(1.15);
-  }
+@keyframes waveListen {
+  from { transform: scaleY(0.28); }
+  to { transform: scaleY(1); }
 }
 
-@keyframes driftC {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-  50% {
-    transform: translate3d(10%, 18%, 0) rotate(18deg) scale(1.2);
-  }
+@keyframes waveThink {
+  from { transform: scaleY(0.35); }
+  to { transform: scaleY(0.88); }
 }
 
-@keyframes driftD {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-12%, -8%, 0) scale(1.25);
-  }
+@keyframes waveSpeak {
+  0%, 100% { transform: scaleY(0.42); }
+  35% { transform: scaleY(0.92); }
+  70% { transform: scaleY(0.68); }
 }
 
-@keyframes streak {
-  0%,
-  100% {
-    transform: rotate(-28deg) translate3d(-4%, 0, 0);
-    opacity: 0.8;
-  }
-  50% {
-    transform: rotate(-28deg) translate3d(6%, -6%, 0);
-    opacity: 1;
-  }
-}
-
-/* --------------------------------------------------------------- caption */
-.caption {
-  margin: 0;
-  width: 100%;
-  max-width: 640px;
-  font-size: clamp(24px, 2.6vw, 34px);
-  font-weight: 600;
-  line-height: 1.28;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-  text-align: center;
-  text-wrap: balance;
-  transition: opacity 200ms ease;
-}
-
-.caption--live {
-  color: rgba(244, 244, 248, 0.92);
-}
-
-.caption--muted {
-  color: var(--ink-dim);
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .hint {
@@ -643,7 +575,7 @@ button {
 
 @media (max-height: 620px) {
   .orb {
-    width: clamp(150px, 30vh, 220px);
+    width: clamp(190px, 39vh, 310px);
   }
 
   .stage {
@@ -653,9 +585,7 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .orb__halo,
-  .orb__disc,
-  .orb__blob,
-  .orb__streak,
+  .radio-wave__bar,
   .dot,
   .mic-btn,
   .mic-btn::after {

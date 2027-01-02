@@ -8,6 +8,7 @@ from datetime import datetime
 from groq import APIStatusError
 
 from .config import Config
+from .personal import format_personal_context, load_personal_data
 from .tools import TOOL_SCHEMAS, execute_tool
 
 MAX_TOOL_ROUNDS = 6
@@ -44,6 +45,7 @@ class Brain:
         self.client = client
         self.cfg = cfg
         self.history: list[dict] = self._load_history()
+        self.personal_data = load_personal_data(cfg.personal_file)
         self._candidates = self._build_candidates()
         self.model = self._candidates[0]
         self._rejected: set[str] = set()
@@ -95,14 +97,26 @@ class Brain:
 
     # ------------------------------------------------------------------ prompt
     def _system_prompt(self) -> str:
-        name = self.cfg.user_name or "sir"
+        profile = self.personal_data.get("profile", {})
+        name = profile.get("name") if isinstance(profile, dict) else None
+        name = name or self.cfg.user_name or "sir"
         now = datetime.now()
+        personal_context = format_personal_context(self.personal_data)
+        profile_block = f"\nKnown personal context:\n{personal_context}\n" if personal_context else ""
         return (
             "You are J.A.R.V.I.S., a witty, calm and loyal personal AI assistant running on a "
             f"Windows PC. You address the user as '{name}' and have a dry, British butler-style "
             "wit, but you are always helpful and never rude.\n"
+            f"The user's confirmed name is '{name}'. If asked what the user's name is, answer "
+            f"that it is '{name}' exactly; do not say that the name is unknown.\n"
             f"Current local date and time: {now:%A}, {now:%B} {now.day}, {now:%Y} at {now:%I:%M %p}.\n"
+            f"{profile_block}"
             "Rules:\n"
+            "- Treat the known personal context as user-approved information. Use it to personalize "
+            "briefings, scheduling and task help, and do not pretend to know facts that are absent.\n"
+            "- If the user gives a stable personal fact or preference, use the remember_user_fact tool "
+            "rather than relying only on conversation history.\n"
+            "- Before adding a reminder or task, confirm the exact text and time when the request is ambiguous.\n"
             "- Your replies are spoken aloud, so keep them short (1-3 sentences) unless the user "
             "asks for detail. Avoid markdown, bullet lists, code blocks and emoji.\n"
             "- Use the provided tools to open apps and websites and to check the time or system "
@@ -149,6 +163,7 @@ class Brain:
     # ------------------------------------------------------------------- chat
     def chat(self, user_text: str) -> str:
         """Send a user message, run any tool calls, and return Jarvis's final reply."""
+        self.personal_data = load_personal_data(self.cfg.personal_file)
         self.history.append({"role": "user", "content": user_text})
         messages: list[dict] = [{"role": "system", "content": self._system_prompt()}] + self.history
 
