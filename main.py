@@ -7,6 +7,7 @@ Usage:
     python main.py --no-wake    # respond to everything, no wake word needed
     python main.py --list-mics  # show available microphones
     python main.py --models     # show chat models your Groq key can use
+    python main.py --api        # serve the browser UI API on 127.0.0.1:8000
     python main.py --test-voice # speak a test phrase and report which voice worked
 """
 
@@ -73,6 +74,8 @@ def main() -> int:
     parser.add_argument("--no-wake", action="store_true", help="Respond to every utterance without a wake word.")
     parser.add_argument("--list-mics", action="store_true", help="List available microphones and exit.")
     parser.add_argument("--models", action="store_true", help="Show the Groq models your key can use and exit.")
+    parser.add_argument("--api", action="store_true", help="Run the local HTTP API for the browser UI.")
+    parser.add_argument("--api-port", type=int, default=8000, help="Port for --api (default: 8000).")
     parser.add_argument(
         "--test-voice",
         nargs="?",
@@ -89,6 +92,15 @@ def main() -> int:
         return 0
 
     cfg = Config.from_env()
+    if args.api:
+        from jarvis.web import serve
+
+        try:
+            serve(cfg, port=args.api_port)
+        except (RuntimeError, OSError) as exc:
+            print(f"\nStartup error: {exc}\n")
+            return 1
+        return 0
     if args.models:
         return _show_models(cfg)
     if args.test_voice is not None:
