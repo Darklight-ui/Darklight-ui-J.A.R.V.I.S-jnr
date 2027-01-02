@@ -55,6 +55,7 @@ python main.py --mute       # don't speak replies aloud
 python main.py --no-wake    # respond to everything without saying "jarvis"
 python main.py --list-mics  # show microphones (pick one with INPUT_DEVICE in .env)
 python main.py --models     # show which chat models your Groq key can use
+python main.py --api        # serve the React UI's Python brain on localhost:8000
 ```
 
 If the configured `GROQ_MODEL` has been retired by Groq (a 404 error), Jarvis automatically falls back through other current Groq models and prints which one it settled on. Run `--models` to see your options and set `GROQ_MODEL` in `.env` to make the choice permanent.
@@ -94,8 +95,25 @@ jarvis/
   tools.py           PC tools (open apps/URLs, time, system info)
   tts.py             Groq TTS + Windows voice fallback
   assistant.py       the listen -> think -> speak loop
+  web.py             local HTTP API used by the browser UI
 data/memory.json     conversation memory (auto-created, git-ignored)
 ```
+
+## Browser UI
+
+Start the Python API and Vite in separate terminals:
+
+```powershell
+python main.py --api
+cd frontend
+npm install
+npm run dev
+```
+
+Open the Vite URL (normally `http://localhost:5173`). The UI sends chat messages
+to the same Python `Brain` used by voice and text mode, including its tools and
+`data/memory.json` conversation history. Vite proxies `/api` to
+`http://127.0.0.1:8000`; set `VITE_API_URL` only when using a different API host.
 
 ## Troubleshooting
 
